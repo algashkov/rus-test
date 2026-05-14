@@ -1,12 +1,149 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Welcome</title>
+    <title>Тренажер: 42 шага к пятерке</title>
+    <style>
+        :root { --primary: #4A90E2; --secondary: #67C23A; --error: #F56C6C; --bg: #F5F7FA; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; display: flex; justify-content: center; padding: 20px; }
+        #app { background: white; width: 100%; max-width: 700px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); padding: 30px; position: relative; }
+        .progress-bar { width: 100%; height: 8px; background: #E4E7ED; border-radius: 4px; margin-bottom: 20px; }
+        #progress-fill { height: 100%; background: var(--primary); width: 0%; border-radius: 4px; transition: 0.3s; }
+        .q-text { font-size: 22px; font-weight: bold; margin-bottom: 25px; color: #2C3E50; }
+        .options { display: grid; gap: 12px; }
+        button.opt { padding: 15px; border: 2px solid #DCDFE6; border-radius: 10px; background: none; cursor: pointer; text-align: left; font-size: 16px; transition: 0.2s; }
+        button.opt:hover:not(:disabled) { border-color: var(--primary); background: #ECF5FF; }
+        button.correct { background: #F0F9EB !important; border-color: var(--secondary) !important; color: #67C23A; }
+        button.wrong { background: #FEF0F0 !important; border-color: var(--error) !important; color: #F56C6C; }
+        #explanation { margin-top: 20px; padding: 15px; background: #FFF8E1; border-radius: 8px; display: none; line-height: 1.5; border-left: 5px solid #FFC107; }
+        #next-btn { margin-top: 25px; width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; display: none; }
+        #result-screen { text-align: center; display: none; }
+        .score { font-size: 64px; font-weight: bold; color: var(--primary); }
+    </style>
 </head>
 <body>
-    <h1>Welcome</h1>
-    <p>This is the main page.</p>
+
+<div id="app">
+    <div id="quiz-screen">
+        <div class="progress-bar"><div id="progress-fill"></div></div>
+        <div id="topic-name" style="color: #909399; font-size: 14px; margin-bottom: 5px;"></div>
+        <div class="q-text" id="question"></div>
+        <div class="options" id="options"></div>
+        <div id="explanation"></div>
+        <button id="next-btn" onclick="nextQuestion()">Дальше →</button>
+    </div>
+
+    <div id="result-screen">
+        <h1>Тест завершен!</h1>
+        <div class="score" id="final-score">0 / 42</div>
+        <p id="feedback"></p>
+        <button onclick="location.reload()" style="padding: 15px 30px; border-radius: 10px; border: none; background: var(--secondary); color: white; cursor: pointer;">Пройти еще раз</button>
+    </div>
+</div>
+
+<script>
+const quizData = [
+    { t: "Фонетика", q: "Сколько звуков в русском языке?", a: ["33", "42", "6"], c: 1, e: "Букв — 33, а звуков — 42." },
+    { t: "Орфоэпия", q: "В каком слове два варианта ударения?", a: ["Молоко", "Творог", "Алфавит"], c: 1, e: "Правильно и тво́рог, и творо́г." },
+    { t: "Лексика", q: "Слово, имеющее несколько значений (как 'ключ'), называется...", a: ["Однозначным", "Многозначным", "Антонимом"], c: 1, e: "Многозначные слова имеют 2 и более значения." },
+    { t: "Морфемика", q: "Какая морфема стоит ПОСЛЕ корня?", a: ["Приставка", "Основа", "Суффикс"], c: 2, e: "Суффикс стоит после корня и служит для образования слов." },
+    { t: "Морфология", q: "Что определяет морфология у слова 'бежать'?", a: ["Что это глагол", "Звуки [б], [э]", "Значение слова"], c: 0, e: "Морфология изучает части речи." },
+    { t: "Синтаксис", q: "Что изучает синтаксис?", a: ["Состав слова", "Звуки речи", "Построение предложений"], c: 2, e: "Синтаксис изучает словосочетания и предложения." },
+    { t: "Фонетика", q: "Гласные буквы Е, Ё, Ю, Я обозначают 2 звука, если стоят...", a: ["После согласного", "В начале слова", "В конце слова"], c: 1, e: "Также после гласных и после Ъ / Ь." },
+    { t: "Орфоэпия", q: "Как произносится слово 'ЧТО'?", a: ["Что", "Што", "Каво"], c: 1, e: "Союзы 'что' и 'чтобы' произносятся через [шт]." },
+    { t: "Орфография", q: "В какой приставке всегда пишется О?", a: ["П..дписать", "Р..збить", "З..платить"], c: 0, e: "Приставка ПОД- неизменяемая (кроме приставок на з/с)." },
+    { t: "Приставки на З/С", q: "Перед какими согласными пишется С?", a: ["Перед звонкими", "Перед глухими", "Всегда"], c: 1, e: "Перед глухими пишем С (распилить), перед звонкими — З (разбить)." },
+    { t: "Суффиксы", q: "Суффикс -ЧИК пишется после букв...", a: ["д, т, з, с, ж", "б, в, г, ф", "к, л, м"], c: 0, e: "Например: извозчик, перебежчик." },
+    { t: "Суффиксы глаголов", q: "Если в 1 лице (я) суффикс ГЛОТАЕТСЯ (командую), пишем...", a: ["-ива / -ыва", "-ова / -ева", "-ево"], c: 1, e: "Я командую -> командовать." },
+    { t: "Корни -ГАР-/-ГОР-", q: "В корне -ГАР-/-ГОР- под ударением пишем...", a: ["О", "А", "Е"], c: 1, e: "Под ударением А (зага́р), без ударения О (загоре́ть)." },
+    { t: "Корни -ЗАР-/-ЗОР-", q: "В корне -ЗАР-/-ЗОР- БЕЗ ударения пишем...", a: ["А", "О", "З"], c: 0, e: "Без ударения пишется А (заря́), под ударением — что слышим." },
+    { t: "Корни -ЛАГ-/-ЛОЖ-", q: "Перед буквой Ж в корне пишем...", a: ["А", "О", "Я"], c: 1, e: "Перед Г пишем А (лагать), перед Ж — О (ложить)." },
+    { t: "Корни -РАСТ-/-РОС-", q: "Перед СТ и Щ пишем букву...", a: ["О", "А", "Е"], c: 1, e: "Расти, выращивать, но вырос." },
+    { t: "Корни -МАК-/-МОК-", q: "Если значение 'погружать в жидкость', пишем...", a: ["МАК", "МОК", "МУК"], c: 0, e: "Макать сухарь в чай." },
+    { t: "Существительное", q: "К какому склонению относится слово 'МАМА'?", a: ["1-е", "2-е", "3-е"], c: 0, e: "Женский род на -а/-я — это 1-е склонение." },
+    { t: "Глагол", q: "Глаголы на -ИТЬ (кроме брить, стелить) относятся к...", a: ["I спряжению", "II спряжению", "III спряжению"], c: 1, e: "Это основное правило II спряжения." },
+    { t: "Стили речи", q: "Стиль для документов и законов называется...", a: ["Научный", "Официально-деловой", "Публицистический"], c: 1, e: "Характеризуется строгостью и канцеляризмами." },
+    { t: "Средства связи", q: "Как называется замена слова 'Маша' на 'Она'?", a: ["Повтор", "Местоимение", "Синоним"], c: 1, e: "Использование местоимений — частый способ связи." },
+    { t: "Типы речи", q: "Текст, к которому можно задать вопрос 'Каков предмет?'", a: ["Повествование", "Описание", "Рассуждение"], c: 1, e: "Описание рисует картину признаками." },
+    { t: "Омонимы", q: "Замок (дворец) и замок (на двери) это...", a: ["Синонимы", "Омонимы", "Антонимы"], c: 1, e: "Пишутся одинаково, значат разное." },
+    { t: "Пунктуация", q: "Нужно ли тире в: 'Лес _ наше богатство'?", a: ["Да", "Нет", "Только если есть слово 'это'"], c: 0, e: "Между подлежащим и сказуемым (сущ + сущ) ставится тире." },
+    { t: "Обращение", q: "Как выделяется обращение в середине предложения?", a: ["Никак", "Запятыми с двух сторон", "Тире"], c: 1, e: "Привет, друг, как дела?" },
+    { t: "Фразеологизмы", q: "Что значит 'Обвести вокруг пальца'?", a: ["Показать фокус", "Обмануть", "Подарить кольцо"], c: 1, e: "Это устойчивое выражение — фразеологизм." },
+    { t: "И/Ы после Ц", q: "В окончании слова 'УЛИЦ..' пишется...", a: ["И", "Ы", "Е"], c: 1, e: "В окончаниях и суффиксах после Ц пишется Ы (кроме -ция)." },
+    { t: "О/Ё после шипящих", q: "В корне слова 'Ш..пот' (от шептать) пишем...", a: ["О", "Ё", "А"], c: 1, e: "Если можно подобрать проверочное с Е (шептать), пишем Ё." },
+    { t: "Чередование", q: "В корнях -БИР-/-БЕР- пишем И, если...", a: ["Нет ударения", "Дальше идет суффикс -А-", "Корень в конце слова"], c: 1, e: "Собирать (есть -а-), соберу (нет -а-)." },
+    { t: "НЕ с глаголами", q: "Как пишется ' (не) навидеть '?", a: ["Слитно", "Раздельно", "Через дефис"], c: 0, e: "Слитно, так как без НЕ не употребляется." },
+    { t: "Прилагательное", q: "Признак предмета обозначает...", a: ["Существительное", "Прилагательное", "Глагол"], c: 1, e: "Отвечает на вопросы: какой? чей?" },
+    { t: "Словосочетание", q: "Является ли основой (подлежащее + сказуемое) словосочетанием?", a: ["Да", "Нет", "Иногда"], c: 1, e: "Грамматическая основа не считается словосочетанием." },
+    { t: "Сложное предложение", q: "Предложение с двумя основами и союзом 'и' называется...", a: ["Простым", "ССП", "СПП"], c: 1, e: "ССП — Сложносочиненное предложение." },
+    { t: "Диалог", q: "Какой знак ставится перед репликой диалога?", a: ["Кавычки", "Тире", "Двоеточие"], c: 1, e: "Реплики пишутся с новой строки через тире." },
+    { t: "Прямая речь", q: "Если слова автора стоят ПЕРЕД речью (А: 'П'), нужен ли знак?", a: ["Запятая", "Двоеточие", "Точка"], c: 1, e: "Мама сказала: 'Иди домой'." },
+    { t: "Виды чтения", q: "Чтение для поиска конкретной даты или имени...", a: ["Изучающее", "Поисковое", "Просмотровое"], c: 1, e: "Поисковое — ищем деталь." },
+    { t: "Текст", q: "Что обязательно должно быть у текста?", a: ["Картинка", "Связность и тема", "10 абзацев"], c: 1, e: "Предложения должны быть связаны по смыслу." },
+    { t: "Развитие речи", q: "Первая часть абзаца называется...", a: ["Зачин", "Концовка", "Микротема"], c: 0, e: "Зачин задает тему абзаца." },
+    { t: "Стиль", q: "Стиль газет и новостей...", a: ["Разговорный", "Художественный", "Публицистический"], c: 2, e: "Цель — информировать и воздействовать." },
+    { t: "Слушание", q: "Как называется полное понимание звучащей речи?", a: ["Выборочное", "Детальное", "Ознакомительное"], c: 1, e: "Детальное — когда понимаем каждое слово." },
+    { t: "Морфемика", q: "Часть слова без окончания это...", a: ["Корень", "Основа", "Приставка"], c: 1, e: "В основе заключено лексическое значение." },
+    { t: "Лингвистика", q: "Как по-другому называют науку о языке?", a: ["Биология", "Языкознание", "Литература"], c: 1, e: "Языкознание или Лингвистика." }
+];
+
+let currentQ = 0;
+let score = 0;
+
+function showQuestion() {
+    const data = quizData[currentQ];
+    document.getElementById('topic-name').innerText = `Тема: ${data.t}`;
+    document.getElementById('question').innerText = data.q;
+    document.getElementById('progress-fill').style.width = `${(currentQ/42)*100}%`;
+    
+    const optionsDiv = document.getElementById('options');
+    optionsDiv.innerHTML = '';
+    
+    data.a.forEach((txt, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'opt';
+        btn.innerText = txt;
+        btn.onclick = () => check(i);
+        optionsDiv.appendChild(btn);
+    });
+    
+    document.getElementById('explanation').style.display = 'none';
+    document.getElementById('next-btn').style.display = 'none';
+}
+
+function check(idx) {
+    const correct = quizData[currentQ].c;
+    const btns = document.querySelectorAll('.opt');
+    
+    btns.forEach((b, i) => {
+        b.disabled = true;
+        if(i === correct) b.classList.add('correct');
+        else if(i === idx) b.classList.add('wrong');
+    });
+
+    if(idx === correct) score++;
+    
+    document.getElementById('explanation').innerText = quizData[currentQ].e;
+    document.getElementById('explanation').style.display = 'block';
+    document.getElementById('next-btn').style.display = 'block';
+}
+
+function nextQuestion() {
+    currentQ++;
+    if(currentQ < quizData.length) showQuestion();
+    else showResults();
+}
+
+function showResults() {
+    document.getElementById('quiz-screen').style.display = 'none';
+    const res = document.getElementById('result-screen');
+    res.style.display = 'block';
+    document.getElementById('final-score').innerText = `${score} / 42`;
+    document.getElementById('feedback').innerText = score > 35 ? "Ты гений лингвистики! 🏆" : "Хорошо, но можно еще повторить! 📚";
+}
+
+showQuestion();
+</script>
 </body>
 </html>
